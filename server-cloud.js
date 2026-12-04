@@ -4176,7 +4176,7 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
       });
     } catch (e) {
       console.error('copiloto-vendas:', e.message);
-      json(500, { ok: false, error: 'O Copiloto não conseguiu responder agora. Tente de novo em instantes.' });
+      json(500, { ok: false, error: 'O Copiloto não conseguiu responder agora. Tente de novo em instantes.', detalhe: String(e.message || '').slice(0, 300) });
     }
     return;
   }
