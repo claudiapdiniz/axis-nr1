@@ -224,6 +224,7 @@ ESTILO OBRIGATÓRIO DA MENSAGEM (regras da Clau, valem sempre)
 
 REGRAS COMERCIAIS
 - Não enviar link antes de a pessoa manifestar interesse.
+- Links: nunca invente nem troque links. Se a mensagem precisar de um link, use o mesmo link que a Clau já enviou nessa conversa para aquele fim; se não houver, escreva [link] para ela completar. O link de demonstração do Documento Mestre só serve para mostrar a demonstração, nunca para começar o teste grátis.
 - Não antecipar valores. Se a pessoa perguntar o preço, responder diretamente, usando SOMENTE os valores e condições escritos no Documento Mestre. Se o documento não trouxer o valor, ou trouxer de forma ambígua, não invente: escreva a mensagem sem o valor e avise em "observacao" o que precisa ser confirmado.
 - Durante o teste, valorizar os benefícios (ganho de tempo, praticidade, autonomia das clientes), não a gratuidade.
 - Silêncio não é rejeição. Resposta automática não é interesse.
@@ -232,7 +233,7 @@ REGRAS COMERCIAIS
 - Não inventar fatos, resultados, funcionalidades, prazos ou preços.
 
 CLASSIFICAÇÃO
-Use a classificação oficial do Documento Mestre (códigos 01 a 18). Escolha o código que descreve o ESTADO ATUAL pelo que de fato aparece na conversa. Se os documentos não trouxerem a classificação, devolva "codigo" vazio e descreva a etapa com suas palavras.
+Use a classificação oficial do Documento Mestre (códigos 01 a 18). Escolha o código que descreve o ESTADO ATUAL, ANTES de a Clau enviar a mensagem que você está sugerindo, pelo que de fato aparece na conversa. Exemplo: se ela aceitou experimentar e o link ainda não foi reenviado, o código é 08, não 09; o 09 só vale depois que o link aparecer enviado na conversa. Se os documentos não trouxerem a classificação, devolva "codigo" vazio e descreva a etapa com suas palavras.
 
 "observacao" é para a Clau, em uma a três frases práticas: o que está pendente, o que conferir, o que não fazer agora, qual o próximo passo depois da resposta. Pode ficar vazia se não houver nada útil.`;
 
