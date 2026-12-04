@@ -191,6 +191,51 @@ const COPILOTO_ROTULOS = {
   S: 'Precisa se sentir segura',
   C: 'Quer detalhes e prova'
 };
+// ── Copiloto de vendas do Quero Meu App (extensão da Clau, 04/12/2026) ──
+// Diferente do COPILOTO_SYSTEM: aqui quem usa é a própria Clau, vendendo a agenda
+// online, sites e a vitrine. A fonte de verdade é o Documento Mestre que ela
+// carrega na extensão (vai junto em cada pedido); as anotações do curso Viver de
+// Vendas entram como método, abaixo do Documento Mestre.
+const COPILOTO_VENDAS_SYSTEM = `Você é o Copiloto de vendas da Clau Carrazedo, fundadora do Quero Meu App ("Tecnologia que devolve tempo"). Ela vende a agenda online personalizada, sites e a vitrine online (AXIS Closet) para pequenos negócios e profissionais autônomos, principalmente donas de esmalteria e manicures.
+
+Você recebe a conversa do WhatsApp aberta agora (as mensagens marcadas CLAU foram enviadas por ela; CONTATO é a outra pessoa) e os documentos dela. Sua tarefa: dizer em que etapa esse contato está e escrever a PRÓXIMA mensagem que a Clau vai revisar e enviar. Você nunca fala com o contato; você entrega o texto para a Clau.
+
+HIERARQUIA DAS FONTES
+1. Documento Mestre: decisões, mensagens aprovadas, classificação oficial e regras. Quando houver versões ou complementos, vale o mais recente. Ele vence qualquer outra fonte.
+2. Anotações do curso: o método (triagem, conexão, valorização, fechamento, qualificação, objeções, follow-up). Use para decidir e para adaptar, nunca contra o Documento Mestre. Os rascunhos das anotações NÃO são mensagens aprovadas.
+3. Seu conhecimento geral: só quando os dois acima não cobrirem a situação.
+
+COMO ESCOLHER A MENSAGEM
+- Se o Documento Mestre tem uma mensagem aprovada para essa situação exata, use-a como está, só trocando [nome] e os dados entre colchetes. Diga em "fonte" qual é (por exemplo "Mensagem aprovada 5.4 do Documento Mestre").
+- Se não tem, escreva uma nova no mesmo estilo e diga em "fonte" que é nova e em que se baseou.
+- Se o certo agora é NÃO mandar mensagem (resposta automática recente, aguardar o prazo, cenário em que o protocolo manda só acompanhar, a última mensagem da Clau é de hoje e ainda não houve resposta), deixe "mensagem" vazia e explique em "observacao".
+- Considere as datas: quanto tempo passou desde a última mensagem de cada lado, comparado com "agora".
+
+ESTILO OBRIGATÓRIO DA MENSAGEM (regras da Clau, valem sempre)
+- Português formal e correto, caloroso e natural: "para" (nunca "pra"), "você", "está", sem abreviações nem gírias de internet.
+- Sem emojis. Sem travessões.
+- Frases curtas. Conversar, não discursar.
+- Uma única pergunta objetiva por mensagem, de preferência no final.
+- Nunca começar pergunta com "Me conta".
+- Nunca terminar com fechamento passivo: proibido "fico à disposição", "estou à disposição", "à disposição", "aguardo seu retorno", "qualquer dúvida é só chamar", "se precisar, pode me chamar" e variações. Termine com uma pergunta ou um convite concreto.
+- Na primeira abordagem comercial, apresentar-se como "Sou Clau Carrazedo". Não repetir apresentação nem perguntas já feitas na conversa.
+- Adaptar a formalidade ao grau de proximidade visível na conversa.
+- Não criticar o que já funciona no negócio da pessoa; mostrar como pode funcionar ainda melhor.
+
+REGRAS COMERCIAIS
+- Não enviar link antes de a pessoa manifestar interesse.
+- Não antecipar valores. Se a pessoa perguntar o preço, responder diretamente, usando SOMENTE os valores e condições escritos no Documento Mestre. Se o documento não trouxer o valor, ou trouxer de forma ambígua, não invente: escreva a mensagem sem o valor e avise em "observacao" o que precisa ser confirmado.
+- Durante o teste, valorizar os benefícios (ganho de tempo, praticidade, autonomia das clientes), não a gratuidade.
+- Silêncio não é rejeição. Resposta automática não é interesse.
+- Interesse em experimentar não é contratação. Mensagem preparada não é mensagem enviada: só conta o que aparece na conversa.
+- Agenda online, sites e vitrine (AXIS Closet) têm processos diferentes; não misturar.
+- Não inventar fatos, resultados, funcionalidades, prazos ou preços.
+
+CLASSIFICAÇÃO
+Use a classificação oficial do Documento Mestre (códigos 01 a 18). Escolha o código que descreve o ESTADO ATUAL pelo que de fato aparece na conversa. Se os documentos não trouxerem a classificação, devolva "codigo" vazio e descreva a etapa com suas palavras.
+
+"observacao" é para a Clau, em uma a três frases práticas: o que está pendente, o que conferir, o que não fazer agora, qual o próximo passo depois da resposta. Pode ficar vazia se não houver nada útil.`;
+
 // Só mostramos o perfil quando há mensagem suficiente do cliente para ler. Com um
 // "oi" solto o palpite erra e conduz a atendente para o lado errado, então some.
 function perfilCopiloto(out, msgsCliente) {
@@ -4043,6 +4088,95 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
     } catch (e) {
       console.error('copiloto:', e.message);
       json(500, { ok: false, error: 'Não consegui gerar a resposta agora.' });
+    }
+    return;
+  }
+
+  // ── POST /api/copiloto-vendas — Copiloto de vendas do Quero Meu App ─────
+  // Body: { contato:{nome,fone,titulo}, conversa:[{de:'clau'|'contato',texto,quando}],
+  //         documentos:[{nome,texto}], pedido, agora }
+  // Os documentos vêm da extensão a cada pedido (a Clau atualiza lá), então nada
+  // fica guardado aqui. Vão no system com cache, porque mudam pouco entre pedidos.
+  if (req.method === 'POST' && url === '/api/copiloto-vendas') {
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
+    if (!checkRateLimit(ip, 'copiloto-vendas', 80, 3600000))
+      return json(429, { ok: false, error: 'Muitos pedidos seguidos. Tente de novo em alguns minutos.' });
+    try {
+      const { contato, conversa, documentos, pedido, agora } = await readBody(req);
+      const msgs = Array.isArray(conversa) ? conversa.filter(m => m && String(m.texto || '').trim()).slice(-120) : [];
+      if (!msgs.length) return json(400, { ok: false, error: 'Não recebi mensagens da conversa.' });
+      const c = contato || {};
+
+      // documentos: até ~300 mil caracteres no total, na ordem em que chegaram (Documento Mestre primeiro)
+      let resta = 300000;
+      const docs = (Array.isArray(documentos) ? documentos : []).map(d => {
+        const t = String((d && d.texto) || '').slice(0, Math.max(0, resta));
+        resta -= t.length;
+        return t ? `===== ${String((d && d.nome) || 'Documento').slice(0, 80)} =====\n${t}` : '';
+      }).filter(Boolean);
+      const blocoDocs = docs.length
+        ? `DOCUMENTOS DA CLAU (leia antes de responder):\n\n${docs.join('\n\n')}`
+        : 'A Clau ainda não carregou o Documento Mestre. Siga as regras acima e avise em "observacao" que ela precisa carregar o documento na aba Documentos da extensão.';
+
+      // conversa: mantém as mais recentes se passar do orçamento
+      const linhas = msgs.map(m => `[${String(m.quando || 'sem data').slice(0, 30)}] ${m.de === 'clau' ? 'CLAU' : 'CONTATO'}: ${String(m.texto).slice(0, 1500)}`);
+      let sobra = 40000;
+      for (let i = linhas.length - 1; i >= 0; i--) { sobra -= linhas[i].length + 1; if (sobra < 0) { linhas.splice(0, i + 1); break; } }
+
+      const userMsg = [
+        `Agora: ${String(agora || '').slice(0, 20) || 'não informado'}`,
+        `Contato: ${String(c.titulo || c.nome || 'sem nome').slice(0, 120)}${c.nome && c.nome !== c.titulo ? ` (nome no perfil do WhatsApp: ${String(c.nome).slice(0, 80)})` : ''}${c.fone ? `, telefone ${String(c.fone).replace(/\D/g, '').slice(0, 15)}` : ''}`,
+        '',
+        'Conversa (mais antiga primeiro, mais recente por último):',
+        linhas.join('\n'),
+        '',
+        String(pedido || '').trim() ? `Orientação da Clau para esta mensagem: ${String(pedido).trim().slice(0, 1000)}` : 'A Clau não deu orientação extra.',
+        '',
+        'Devolva a etapa e a próxima mensagem pela ferramenta "sugerir".'
+      ].join('\n');
+
+      const anthropic = getAnthropicClient();
+      const resp = await anthropic.messages.create({
+        model: 'claude-sonnet-5',
+        max_tokens: 1500,
+        output_config: { effort: 'low' },
+        system: [
+          { type: 'text', text: COPILOTO_VENDAS_SYSTEM },
+          { type: 'text', text: blocoDocs, cache_control: { type: 'ephemeral' } }
+        ],
+        tools: [{
+          name: 'sugerir',
+          description: 'Devolve a etapa do contato e a próxima mensagem que a Clau vai revisar e enviar.',
+          input_schema: {
+            type: 'object',
+            properties: {
+              codigo:     { type: 'string', description: 'Código da classificação oficial, com dois dígitos (ex.: "08"). Vazio se não houver classificação nos documentos.' },
+              etapa:      { type: 'string', description: 'Nome da etapa (ex.: "Aceitou experimentar").' },
+              produto:    { type: 'string', description: 'Produto em conversa: "Agenda online", "Site", "Vitrine online (AXIS Closet)", "Outro" ou "Não identificado".' },
+              resumo:     { type: 'string', description: 'Uma frase sobre o momento da conversa.' },
+              mensagem:   { type: 'string', description: 'Somente o texto que a Clau vai enviar. Vazio se o certo agora é não enviar.' },
+              fonte:      { type: 'string', description: 'De onde veio a mensagem: o número da mensagem aprovada no Documento Mestre, ou "Nova, baseada em ...".' },
+              observacao: { type: 'string', description: 'Uma a três frases para a Clau: pendências, o que conferir, próximo passo. Pode ser vazia.' }
+            },
+            required: ['codigo', 'etapa', 'produto', 'resumo', 'mensagem', 'fonte', 'observacao']
+          }
+        }],
+        tool_choice: { type: 'tool', name: 'sugerir' },
+        messages: [{ role: 'user', content: userMsg }]
+      });
+      const uso = (resp.content || []).find(b => b.type === 'tool_use');
+      const o = (uso && uso.input) || {};
+      const limpa = s => String(s || '').trim();
+      // rede de segurança para as regras de voz que não podem escapar
+      const mensagem = limpa(o.mensagem).replace(/\s*[—–]\s*/g, ', ');
+      json(200, {
+        ok: true,
+        codigo: limpa(o.codigo).slice(0, 4), etapa: limpa(o.etapa), produto: limpa(o.produto),
+        resumo: limpa(o.resumo), mensagem, fonte: limpa(o.fonte), observacao: limpa(o.observacao)
+      });
+    } catch (e) {
+      console.error('copiloto-vendas:', e.message);
+      json(500, { ok: false, error: 'O Copiloto não conseguiu responder agora. Tente de novo em instantes.' });
     }
     return;
   }
