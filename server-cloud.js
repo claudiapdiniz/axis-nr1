@@ -248,6 +248,12 @@ Quando vierem "Dados do painel da agenda", eles saem do sistema e são confiáve
 - Nesse caso, diga em "fonte" o dia e o cenário (por exemplo "Protocolo, Dia 5, Cenário 2").
 - Se não vierem dados do painel, a pessoa não tem cadastro encontrado: não invente dia nem uso.
 
+MEMÓRIA DAS LEITURAS ANTERIORES
+Quando vier "Memória das leituras anteriores", são as análises que você mesmo fez antes sobre essa pessoa (data, etapa, resumo, recado e a mensagem que foi SUGERIDA). Use para dar continuidade: saber o que já aconteceu antes do trecho de conversa recebido, não repetir abordagens e perguntas já feitas, e acompanhar a evolução da etapa.
+- A conversa recebida vence a memória: se a conversa mostra algo diferente, siga a conversa.
+- Mensagem sugerida não é mensagem enviada. Só considere enviada se ela aparecer na conversa.
+- O trecho de conversa pode começar no meio: o que veio antes está resumido na memória.
+
 "observacao" é para a Clau, em uma a três frases práticas: o que está pendente, o que conferir, o que não fazer agora, qual o próximo passo depois da resposta. Pode ficar vazia se não houver nada útil.`;
 
 // Só mostramos o perfil quando há mensagem suficiente do cliente para ler. Com um
@@ -4116,7 +4122,8 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
     if (!checkRateLimit(ip, 'copiloto-vendas', 80, 3600000))
       return json(429, { ok: false, error: 'Muitos pedidos seguidos. Tente de novo em alguns minutos.' });
     try {
-      const { contato, conversa, documentos, pedido, agora, cadastro } = await readBody(req);
+      const { contato, conversa, documentos, pedido, agora, cadastro, memoria } = await readBody(req);
+      const mem = (Array.isArray(memoria) ? memoria : []).filter(m => m && typeof m === 'object').slice(-5);
       const msgs = Array.isArray(conversa) ? conversa.filter(m => m && String(m.texto || '').trim()).slice(-120) : [];
       if (!msgs.length) return json(400, { ok: false, error: 'Não recebi mensagens da conversa.' });
       const c = contato || {};
@@ -4151,6 +4158,11 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
           ['Serviços cadastrados', cadastro.servicos], ['Agendamentos no total', cadastro.agendamentos], ['Agendamentos feitos pelo link (pela cliente)', cadastro.agendamentos_pelo_link]
         ].filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => '- ' + k + ': ' + String(v).slice(0, 120)).join('\n') + '\n'
           : 'Dados do painel da agenda: nenhum cadastro encontrado para este telefone.\n',
+        mem.length ? 'Memória das leituras anteriores (mais antiga primeiro):\n' + mem.map(m => '- ' + [
+          String(m.em || '').slice(0, 20), [m.codigo, m.etapa].filter(Boolean).join(' ').slice(0, 120),
+          m.resumo ? 'Resumo: ' + String(m.resumo).slice(0, 400) : '', m.observacao ? 'Recado: ' + String(m.observacao).slice(0, 400) : '',
+          m.sugerida ? 'Mensagem sugerida (pode não ter sido enviada): ' + String(m.sugerida).slice(0, 600) : ''
+        ].filter(Boolean).join(' | ')).join('\n') + '\n' : 'Memória das leituras anteriores: nenhuma (primeira leitura desta conversa).\n',
         String(pedido || '').trim() ? `Orientação da Clau para esta mensagem: ${String(pedido).trim().slice(0, 1000)}` : 'A Clau não deu orientação extra.',
         '',
         'Devolva a etapa e a próxima mensagem pela ferramenta "sugerir".'
