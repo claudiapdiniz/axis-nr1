@@ -4114,7 +4114,8 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
 
   // ── POST /api/copiloto-vendas — Copiloto de vendas do Quero Meu App ─────
   // Body: { contato:{nome,fone,titulo}, conversa:[{de:'clau'|'contato',texto,quando}],
-  //         documentos:[{nome,texto}], pedido, agora }
+  //         documentos:[{nome,texto}], pedido, agora, cadastro, memoria,
+  //         exemplos:[{codigo,etapa,texto,respondeu,cadastrou}] }  (exemplos = mensagens reais da Clau)
   // Os documentos vêm da extensão a cada pedido (a Clau atualiza lá), então nada
   // fica guardado aqui. Vão no system com cache, porque mudam pouco entre pedidos.
   if (req.method === 'POST' && url === '/api/copiloto-vendas') {
@@ -4122,7 +4123,16 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
     if (!checkRateLimit(ip, 'copiloto-vendas', 80, 3600000))
       return json(429, { ok: false, error: 'Muitos pedidos seguidos. Tente de novo em alguns minutos.' });
     try {
-      const { contato, conversa, documentos, pedido, agora, cadastro, memoria } = await readBody(req);
+      const { contato, conversa, documentos, pedido, agora, cadastro, memoria, exemplos } = await readBody(req);
+      // mensagens que a Clau enviou de verdade em outras conversas (a extensão escolhe até 15)
+      const exs = (Array.isArray(exemplos) ? exemplos : []).filter(x => x && String(x.texto || '').trim()).slice(0, 15);
+      const blocoExemplos = exs.length
+        ? 'Mensagens que a Clau escreveu e enviou de verdade em outras conversas. Mostram o jeito dela: imite o tom, o tamanho e as palavras dela. ' +
+          'As marcadas "teve resposta" ou "virou cadastro" funcionaram melhor. Não copie palavra por palavra quando o caso for outro; ' +
+          'o Documento Mestre e as regras de voz continuam valendo em caso de conflito.\n' +
+          exs.map(x => '- [' + [x.codigo, x.etapa].filter(Boolean).join(' ').slice(0, 100) + (x.respondeu ? ', teve resposta' : '') + (x.cadastrou ? ', virou cadastro' : '') + '] ' +
+            String(x.texto).replace(/\s+/g, ' ').slice(0, 700)).join('\n') + '\n'
+        : '';
       const mem = (Array.isArray(memoria) ? memoria : []).filter(m => m && typeof m === 'object').slice(-5);
       const msgs = Array.isArray(conversa) ? conversa.filter(m => m && String(m.texto || '').trim()).slice(-120) : [];
       if (!msgs.length) return json(400, { ok: false, error: 'Não recebi mensagens da conversa.' });
@@ -4163,6 +4173,7 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
           m.resumo ? 'Resumo: ' + String(m.resumo).slice(0, 400) : '', m.observacao ? 'Recado: ' + String(m.observacao).slice(0, 400) : '',
           m.sugerida ? 'Mensagem sugerida (pode não ter sido enviada): ' + String(m.sugerida).slice(0, 600) : ''
         ].filter(Boolean).join(' | ')).join('\n') + '\n' : 'Memória das leituras anteriores: nenhuma (primeira leitura desta conversa).\n',
+        blocoExemplos,
         String(pedido || '').trim() ? `Orientação da Clau para esta mensagem: ${String(pedido).trim().slice(0, 1000)}` : 'A Clau não deu orientação extra.',
         '',
         'Devolva a etapa e a próxima mensagem pela ferramenta "sugerir".'
@@ -4171,7 +4182,7 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
       const anthropic = getAnthropicClient();
       const resp = await anthropic.messages.create({
         model: 'claude-sonnet-5',
-        max_tokens: 1500,
+        max_tokens: 2500,
         output_config: { effort: 'low' },
         system: [
           { type: 'text', text: COPILOTO_VENDAS_SYSTEM },
@@ -4189,9 +4200,15 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
               resumo:     { type: 'string', description: 'Uma frase sobre o momento da conversa.' },
               mensagem:   { type: 'string', description: 'Somente o texto que a Clau vai enviar. Vazio se o certo agora é não enviar.' },
               fonte:      { type: 'string', description: 'De onde veio a mensagem: o número da mensagem aprovada no Documento Mestre, ou "Nova, baseada em ...".' },
-              observacao: { type: 'string', description: 'Uma a três frases para a Clau: pendências, o que conferir, próximo passo. Pode ser vazia.' }
+              observacao: { type: 'string', description: 'Uma a três frases para a Clau: pendências, o que conferir, próximo passo. Pode ser vazia.' },
+              aprendizado: { type: 'array', maxItems: 6, description: 'Até 6 mensagens escritas pela CLAU nesta conversa que mostram o jeito dela de vender (as mais recentes primeiro). Não inclua só cumprimentos, só links, nem mensagens automáticas. Para cada uma, a etapa em que a conversa estava quando ela enviou.',
+                items: { type: 'object', properties: {
+                  inicio: { type: 'string', description: 'Os primeiros 60 caracteres da mensagem, copiados exatamente como estão na conversa.' },
+                  codigo: { type: 'string', description: 'Código da etapa quando ela enviou (ex.: "08").' },
+                  etapa:  { type: 'string', description: 'Nome dessa etapa.' }
+                }, required: ['inicio', 'codigo', 'etapa'] } }
             },
-            required: ['codigo', 'etapa', 'produto', 'resumo', 'mensagem', 'fonte', 'observacao']
+            required: ['codigo', 'etapa', 'produto', 'resumo', 'mensagem', 'fonte', 'observacao', 'aprendizado']
           }
         }],
         tool_choice: { type: 'tool', name: 'sugerir' },
@@ -4205,7 +4222,8 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
       json(200, {
         ok: true,
         codigo: limpa(o.codigo).slice(0, 4), etapa: limpa(o.etapa), produto: limpa(o.produto),
-        resumo: limpa(o.resumo), mensagem, fonte: limpa(o.fonte), observacao: limpa(o.observacao)
+        resumo: limpa(o.resumo), mensagem, fonte: limpa(o.fonte), observacao: limpa(o.observacao),
+        aprendizado: (Array.isArray(o.aprendizado) ? o.aprendizado : []).slice(0, 6).map(x => ({ inicio: limpa(x && x.inicio).slice(0, 80), codigo: limpa(x && x.codigo).slice(0, 4), etapa: limpa(x && x.etapa).slice(0, 100) })).filter(x => x.inicio)
       });
     } catch (e) {
       console.error('copiloto-vendas:', e.message);
