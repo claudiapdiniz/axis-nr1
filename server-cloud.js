@@ -237,6 +237,10 @@ Use a classificação oficial do Documento Mestre (códigos 01 a 18). Escolha o 
 
 DADOS DO PAINEL DA AGENDA
 Quando vierem "Dados do painel da agenda", eles saem do sistema e são confiáveis: use-os para seguir o Protocolo Oficial de Acompanhamento da Experiência do Documento Mestre.
+- Eles são o estado de AGORA e vencem qualquer registro comercial, indicador ou anotação datada do Documento Mestre sobre essa pessoa (aquilo é a fotografia de um momento que já passou). Use o dia do teste informado, sem recalcular por datas do documento, e use os números de serviços e agendamentos informados.
+- Dia 3: sem serviços cadastrados é o Cenário 1; com serviços e sem agendamento é o Cenário 2; já utilizando é o Cenário 3 (sem mensagem).
+- Dia 5: com agendamentos feitos pelo link é o Cenário 2; utilizando sem agendamento pelo link é o Cenário 1; sem uso é o Cenário 3.
+- Dias 7 e 8: o cenário depende também do que a pessoa disse na conversa (satisfação, objeção, silêncio); satisfação só conta se aparecer na conversa.
 - O "dia do teste" diz qual dia do protocolo vale hoje (Dia 1, 3, 5, 7, 8; nos Dias 2, 4 e 6 é só monitorar, sem mensagem, a menos que a pessoa tenha escrito algo que peça resposta).
 - Escolha o cenário pelo uso real: serviços cadastrados, agendamentos no total e agendamentos feitos pelo link. Agendamento manual (total menos os pelo link) não é a cliente agendando sozinha. Cadastro não é uso; serviços cadastrados não significam que a agenda foi compartilhada.
 - Combine com a conversa: se a pessoa já respondeu algo que muda o cenário (satisfação, objeção, silêncio), siga a conversa. Se a mensagem do dia já foi enviada hoje na conversa, não repita; deixe "mensagem" vazia ou responda ao que ela escreveu depois.
