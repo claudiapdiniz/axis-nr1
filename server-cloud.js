@@ -235,6 +235,15 @@ REGRAS COMERCIAIS
 CLASSIFICAÇÃO
 Use a classificação oficial do Documento Mestre (códigos 01 a 18). Escolha o código que descreve o ESTADO ATUAL, ANTES de a Clau enviar a mensagem que você está sugerindo, pelo que de fato aparece na conversa. Exemplo: se ela aceitou experimentar e o link ainda não foi reenviado, o código é 08, não 09; o 09 só vale depois que o link aparecer enviado na conversa. Se os documentos não trouxerem a classificação, devolva "codigo" vazio e descreva a etapa com suas palavras.
 
+DADOS DO PAINEL DA AGENDA
+Quando vierem "Dados do painel da agenda", eles saem do sistema e são confiáveis: use-os para seguir o Protocolo Oficial de Acompanhamento da Experiência do Documento Mestre.
+- O "dia do teste" diz qual dia do protocolo vale hoje (Dia 1, 3, 5, 7, 8; nos Dias 2, 4 e 6 é só monitorar, sem mensagem, a menos que a pessoa tenha escrito algo que peça resposta).
+- Escolha o cenário pelo uso real: serviços cadastrados, agendamentos no total e agendamentos feitos pelo link. Agendamento manual (total menos os pelo link) não é a cliente agendando sozinha. Cadastro não é uso; serviços cadastrados não significam que a agenda foi compartilhada.
+- Combine com a conversa: se a pessoa já respondeu algo que muda o cenário (satisfação, objeção, silêncio), siga a conversa. Se a mensagem do dia já foi enviada hoje na conversa, não repita; deixe "mensagem" vazia ou responda ao que ela escreveu depois.
+- Troque [quantidade] pelo número real de agendamentos pelo link.
+- Nesse caso, diga em "fonte" o dia e o cenário (por exemplo "Protocolo, Dia 5, Cenário 2").
+- Se não vierem dados do painel, a pessoa não tem cadastro encontrado: não invente dia nem uso.
+
 "observacao" é para a Clau, em uma a três frases práticas: o que está pendente, o que conferir, o que não fazer agora, qual o próximo passo depois da resposta. Pode ficar vazia se não houver nada útil.`;
 
 // Só mostramos o perfil quando há mensagem suficiente do cliente para ler. Com um
@@ -4103,7 +4112,7 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
     if (!checkRateLimit(ip, 'copiloto-vendas', 80, 3600000))
       return json(429, { ok: false, error: 'Muitos pedidos seguidos. Tente de novo em alguns minutos.' });
     try {
-      const { contato, conversa, documentos, pedido, agora } = await readBody(req);
+      const { contato, conversa, documentos, pedido, agora, cadastro } = await readBody(req);
       const msgs = Array.isArray(conversa) ? conversa.filter(m => m && String(m.texto || '').trim()).slice(-120) : [];
       if (!msgs.length) return json(400, { ok: false, error: 'Não recebi mensagens da conversa.' });
       const c = contato || {};
@@ -4131,6 +4140,13 @@ Se a fala do cliente não for objeção e sim pergunta técnica legítima, respo
         'Conversa (mais antiga primeiro, mais recente por último):',
         linhas.join('\n'),
         '',
+        cadastro && typeof cadastro === 'object' ? 'Dados do painel da agenda (do sistema, confiáveis):\n' + [
+          ['Agenda', cadastro.agenda], ['Situação', cadastro.situacao],
+          ['Dia do teste hoje', cadastro.dia ? cadastro.dia + (cadastro.etapa ? ' (' + cadastro.etapa + ')' : '') : 'fora dos 8 dias do protocolo'],
+          ['Cadastro em', cadastro.cadastro_em], ['Teste até', cadastro.teste_ate], ['Pago até', cadastro.pago_ate],
+          ['Serviços cadastrados', cadastro.servicos], ['Agendamentos no total', cadastro.agendamentos], ['Agendamentos feitos pelo link (pela cliente)', cadastro.agendamentos_pelo_link]
+        ].filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => '- ' + k + ': ' + String(v).slice(0, 120)).join('\n') + '\n'
+          : 'Dados do painel da agenda: nenhum cadastro encontrado para este telefone.\n',
         String(pedido || '').trim() ? `Orientação da Clau para esta mensagem: ${String(pedido).trim().slice(0, 1000)}` : 'A Clau não deu orientação extra.',
         '',
         'Devolva a etapa e a próxima mensagem pela ferramenta "sugerir".'
