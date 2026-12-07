@@ -577,13 +577,16 @@ async function entrar(){
     const j = await api('/api/admin/propostas');
     if (j.ok){
       sessionStorage.setItem('prop_admin_token', _token);
+      localStorage.setItem('prop_admin_token', _token);
       el('tela-auth').classList.add('hidden');
       el('app').classList.remove('hidden');
       aplicar(j);
       if (!el('lista-escopo').children.length) usarModelo();
       carregarClientes();
       carregarCartela();
+      abrirDoLink();
     } else {
+      localStorage.removeItem('prop_admin_token'); sessionStorage.removeItem('prop_admin_token');
       el('auth-erro').textContent = 'Senha incorreta.'; _token = '';
     }
   } catch(e){ el('auth-erro').textContent = 'Erro de conexão.'; _token = ''; }
@@ -1130,6 +1133,20 @@ function atualizarTopo(){
   el('btn-topo').querySelector('svg').style.display = abaAtual() === 'vitrine' ? 'none' : '';
 }
 function irParaFormulario(){ el('form-ancora').scrollIntoView({ behavior:'smooth', block:'start' }); }
+
+// O botão "Editar esta proposta" da página da proposta abre o painel com
+// #editar=TOKEN: entra na aba Propostas e já carrega essa no formulário.
+function abrirDoLink(){
+  const m = location.hash.match(/^#editar=([\w-]+)$/);
+  if (!m) return;
+  const p = _propostas.find(x => x.token === m[1]);
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!p) return;
+  mostrarAba('propostas');
+  editar(p.id);
+  atualizarResumo(); atualizarTopo();
+  setTimeout(irParaFormulario, 50);
+}
 // Botões de cada vitrine: Abrir, Enviar e Copiar.
 const VT_TODAS = 'https://www.queromeuapp.com.br/vitrine';
 document.querySelectorAll('.vt').forEach(c => {
@@ -1238,8 +1255,11 @@ atualizarResumo(); atualizarTopo();
 // Entra sozinho quando o token ja esta na maquina: o painel principal
 // guarda o mesmo ADMIN_API_TOKEN em localStorage.axis_admin_token, e
 // pedir a mesma senha de novo so faz a consultora ir procurar no Railway.
+// Desde 07/12/2026 a senha fica salva neste aparelho (localStorage), a pedido
+// da Clau: o painel abre sempre, sem pedir de novo. Senha recusada apaga a
+// cópia salva (veja entrar()).
 (function(){
-  const salvo = sessionStorage.getItem('prop_admin_token') || localStorage.getItem('axis_admin_token');
+  const salvo = localStorage.getItem('prop_admin_token') || sessionStorage.getItem('prop_admin_token') || localStorage.getItem('axis_admin_token');
   if (salvo){ el('token-input').value = salvo; entrar(); }
 })();
 </script>

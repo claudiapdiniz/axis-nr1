@@ -466,9 +466,27 @@ function render(){
   }
 
   renderAceite();
+  if (PREVIEW) barraDaClau();
   el('tela-carregando').classList.add('oculto');
   el('conteudo').classList.remove('oculto');
   wireFloatingCta();
+}
+
+// ── Visão da Clau (?preview=1) ──────────────────────────────────
+// Pedido de 07/12/2026: a Clau confere a proposta e vai direto para a
+// edição. A cliente nunca vê esta barra (o link dela não tem ?preview=1).
+function linkEditar(){
+  const painel = P.marca === 'queromeuapp' ? '/propostas' : '/propostas-admin.html';
+  return `${painel}#editar=${encodeURIComponent(TOKEN)}`;
+}
+function barraDaClau(){
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;background:#1E1B16;color:#F4F1EA;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 -6px 20px rgba(0,0,0,.25)';
+  const aviso = P.expirada ? `O prazo venceu em ${esc(dataBr(P.validade))}: a cliente não consegue aprovar.` : 'Você está vendo como a Clau. A cliente não vê esta barra.';
+  b.innerHTML = `<span>${aviso}</span><a href="${linkEditar()}" style="background:#C2A06A;color:#111;padding:9px 18px;border-radius:999px;text-decoration:none">Editar esta proposta</a>`;
+  document.body.appendChild(b);
+  document.body.style.paddingBottom = '70px';
+  const fc = el('floating-cta'); if (fc) fc.style.display = 'none';
 }
 
 // ── Aceite ───────────────────────────────────────────────────────
@@ -493,7 +511,9 @@ function renderAceite(){
     return;
   }
   if (P.expirada){
-    box.innerHTML = `<div class="accepted-panel"><p>O prazo de validade venceu. Fale com a Clau para receber uma proposta atualizada.</p></div>`;
+    box.innerHTML = PREVIEW
+      ? `<div class="accepted-panel"><p>Para a cliente, o prazo venceu e o botão de aprovar não aparece. Mude a data de validade no painel e ele volta na hora.</p><p><a href="${linkEditar()}">Editar esta proposta</a></p></div>`
+      : `<div class="accepted-panel"><p>O prazo de validade venceu. Fale com a Clau para receber uma proposta atualizada.</p></div>`;
     return;
   }
   const pags = P.pagamentos || [];
